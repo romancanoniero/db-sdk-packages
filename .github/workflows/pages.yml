@@ -5,18 +5,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  publish:
+  stage:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +21,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+  publish:
+    needs: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v4
         id: pages
   install:
@@ -73,3 +79,26 @@ jobs:
               echo "$sum  $file" | sha256sum -c -
             done < "$m"
           done
+  examples:
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - name: Compile the KMP guide against the public repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          consumer="$RUNNER_TEMP/kotlin-consumer"
+          python3 test-guide.py "$consumer"
+          gradle --no-daemon -p "$consumer" compileKotlinJvm compileKotlinJs
