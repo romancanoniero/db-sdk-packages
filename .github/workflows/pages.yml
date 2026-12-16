@@ -1,0 +1,75 @@
+name: Publish verified SDK packages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate packages and stage the public files
+        run: python3 build-site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: pages
+  install:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the public tarball without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://romancanoniero.github.io/db-sdk-packages"
+          cd npm
+          f=ian-db-web-sdk-0.2.6.tgz
+          curl --retry 10 --retry-all-errors --retry-delay 8 -fsSL "$url/npm/$f" -o "$f"
+          sha256sum -c "$f.sha256"
+          cd "$RUNNER_TEMP"
+          mkdir -p consumer && cd consumer
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund --save-exact "$url/npm/$f"
+          node --input-type=module <<'JS'
+          import { createWebDatabase, ref } from '@ian/db-web-sdk';
+          const db = createWebDatabase({endpoint: 'wss://example.invalid/db'});
+          if (ref(db, 'pruebas/demo').key !== 'demo') throw Error('invalid key');
+          db.close();
+          JS
+      - name: Validate public Gradle artifacts
+        if: hashFiles('bundles/*.zip') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-site.py
+          cd _site/maven
+          for m in releases/*.sha256; do
+            while read -r sum file; do
+              curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "https://romancanoniero.github.io/db-sdk-packages/maven/$file" -o "$file"
+              echo "$sum  $file" | sha256sum -c -
+            done < "$m"
+          done
