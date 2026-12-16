@@ -1,8 +1,8 @@
 # db-kmp-sdk
 
-Cliente Kotlin Multiplatform para leer, escribir y observar datos en tiempo real a través de un gateway WebSocket. La versión **0.1.1** se instala desde [Maven en GitHub Pages](https://romancanoniero.github.io/db-sdk-packages/) en Android, iOS, JVM y Kotlin/JS. Podés compilar la aplicación sin clonar este repositorio ni configurar credenciales de GitHub.
+Cliente Kotlin Multiplatform para leer, escribir y observar datos en tiempo real a través de un gateway WebSocket. La versión **0.1.2** se instala desde [Maven en GitHub Pages](https://romancanoniero.github.io/db-sdk-packages/) en Android, iOS, JVM y Kotlin/JS. Podés compilar la aplicación sin clonar este repositorio ni configurar credenciales de GitHub.
 
-[Verificar la instalación](#verificar-la-instalación) · [Portal de paquetes](https://romancanoniero.github.io/db-sdk-packages/) · [SHA-256 de la versión 0.1.1](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.1.sha256)
+[Verificar la instalación](#verificar-la-instalación) · [Portal de paquetes](https://romancanoniero.github.io/db-sdk-packages/) · [SHA-256 de la versión 0.1.2](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.2.sha256)
 
 ## Instalación rápida
 
@@ -28,7 +28,7 @@ En el `build.gradle.kts` del módulo compartido, agregá la dependencia a `commo
 ```kotlin
 kotlin {
     sourceSets.commonMain.dependencies {
-        implementation("io.github.romancanoniero:db-database:0.1.1")
+        implementation("io.github.romancanoniero:db-database:0.1.2")
     }
 }
 ```
@@ -117,11 +117,35 @@ fun observarTitulo(
 | `db-database` | Ofrece referencias, consultas, lecturas, escrituras y suscripciones. Incluye `db-core`. |
 | `db-shadow` | Permite comparar dos fuentes durante una migración. Incluye `db-database`. |
 
-La versión 0.1.1 no implementa una cola persistente de escrituras ni garantiza lecturas sin conexión. En esa versión `keepSynced()` y `goOffline()` carecen de efecto. Si una operación debe tener un plazo, aplicalo en la aplicación y verificá el estado remoto antes de reintentar una escritura.
+**Cambios en 0.1.2**. Las lecturas con `get()` lanzan `DatabaseException` si el gateway devuelve un error o no responde en 10 segundos. Una lectura exitosa puede devolver un nodo vacío. En `db-shadow`, revisá `report.secondaryError` antes de contar coincidencias. Si tiene un valor, el resultado es indeterminado y `describe()` indica `SHADOW_UNAVAILABLE`. También se sincronizó el acceso a las suscripciones concurrentes, incluidas las de iOS.
+
+El plazo de 10 segundos también se aplica a la confirmación de escrituras. Si vence, comprobá el estado remoto antes de reintentar. Una operación sin confirmar todavía podría ejecutarse.
+
+## Renovación del token y caché opcional
+
+Si tu proveedor permite renovar credenciales, pasale el valor de `forceRefresh`. El SDK puede pedir un token nuevo al restablecer la sesión. El constructor que toma una función sin argumentos sigue disponible.
+
+```kotlin
+import com.iyr.db.core.DbOptions
+
+fun opcionesDeSesion(
+    endpoint: String,
+    directorioPrivado: String?,
+    obtenerToken: suspend (Boolean) -> String?
+): DbOptions = DbOptions.Builder()
+    .setEndpoint(endpoint)
+    .setTokenProvider { forceRefresh -> obtenerToken(forceRefresh) }
+    .setPersistenceDir(directorioPrivado)
+    .build()
+```
+
+Pasá `null` para mantener los datos en memoria. En Android, iOS y JVM, si activás la caché en disco, usá una carpeta privada distinta para cada cuenta y servidor. El archivo contiene datos de consultas en JSON sin cifrado adicional. Evitá incluirlo en copias de seguridad o en Git. Al cambiar de usuario, cerrá el cliente anterior y creá otra sesión con un directorio propio. En Kotlin/JS no se escribe en disco.
+
+`keepSynced(true)` mantiene la suscripción incluso sin observadores. Desactivalo con `keepSynced(false)` cuando ya no lo necesites. Para pausar y reanudar la conexión usá `goOffline()` y `goOnline()`. La caché puede contener datos anteriores. No hay una cola durable de escrituras ni garantía de lectura sin conexión.
 
 ### Compatibilidad del reloj
 
-La versión **0.1.1** usa `kotlin.time.Clock` para crear identificadores. Si venís de `0.1.0`, actualizá tanto la URL del repositorio como la versión de los módulos. Para proyectos que deban conservar la API anterior también se incluye 0.1.0, reconstruida desde el código de la primera distribución, con metadatos de consumo sin fuentes. Si tu proyecto fija sumas de verificación, comprobá los nuevos paquetes antes de aceptarlos.
+Desde **0.1.1** el SDK usa `kotlin.time.Clock` para crear identificadores. Si venís de `0.1.0`, actualizá tanto la URL del repositorio como la versión de los módulos. Para proyectos que deban conservar la API anterior también se incluye 0.1.0, reconstruida desde el código de la primera distribución, con metadatos de consumo sin fuentes. Si tu proyecto fija sumas de verificación, comprobá los nuevos paquetes antes de aceptarlos.
 
 El generador de identificadores de `push()` en **0.1.0** usa `kotlinx.datetime.Clock`. Si tu proyecto ya usa la serie 0.7.x y aparece un error de enlace con esa clase, una opción es fijar la edición de compatibilidad en `commonMain.dependencies` y comprobar las demás dependencias del proyecto.
 
@@ -165,17 +189,17 @@ Una consulta sobre un nodo que contenga `{"a":{"titulo":"Hola","estado":"visible
 
 ## Verificar la instalación
 
-1. En la aplicación verificá que la versión resuelta sea `0.1.1`. Revisá las sustituciones de `includeBuild`, rutas al SDK y configuraciones de tipo `project(...)`. Una sustitución puede ocultar que falta la dependencia remota.
+1. En la aplicación verificá que la versión resuelta sea `0.1.2`. Revisá las sustituciones de `includeBuild`, rutas al SDK y configuraciones de tipo `project(...)`. Una sustitución puede ocultar que falta la dependencia remota.
 2. Compilá los destinos que usa tu aplicación sin la sustitución local. Para un módulo Android llamado `composeApp` podés ejecutar `./gradlew :composeApp:assembleDebug`. En iOS ARM64 con simulador, usá `./gradlew :composeApp:compileKotlinIosSimulatorArm64`. Adaptá el nombre del módulo.
 3. Probá una lectura y una escritura en un entorno de prueba antes de retirar la copia local. Guardá aparte las ramas o archivos que no estén en GitHub.
 
-Las sumas de verificación de los binarios y los metadatos están disponibles para [0.1.1](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.1.sha256) y [0.1.0](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.0.sha256).
+Las sumas de verificación de los binarios y los metadatos están disponibles para [0.1.2](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.2.sha256), [0.1.1](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.1.sha256) y [0.1.0](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.0.sha256).
 
 ## Diagnóstico
 
 | Síntoma | Qué revisar |
 | --- | --- |
-| Gradle busca `0.1.0-SNAPSHOT` | Actualizá el catálogo o la dependencia a `0.1.1`. |
+| Gradle busca `0.1.0-SNAPSHOT` | Actualizá el catálogo o la dependencia a `0.1.2`. |
 | La compilación pide una carpeta del SDK | Comprobá las propiedades de Gradle, las variables de entorno y `includeBuild`. |
 | No aparece la variante iOS o Android | Verificá que el filtro admita sufijos como `-iosarm64` y `-android`. |
 | La biblioteca se descarga pero la consulta falla | Revisá la URL `wss://`, el token, los permisos sobre la ruta y la conectividad del dispositivo. |

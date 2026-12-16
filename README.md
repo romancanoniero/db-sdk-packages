@@ -18,12 +18,12 @@ maven {
 En `commonMain.dependencies` agregá la biblioteca.
 
 ```kotlin
-implementation("io.github.romancanoniero:db-database:0.1.1")
+implementation("io.github.romancanoniero:db-database:0.1.2")
 ```
 
 `db-database` incluye `db-core`. Para migraciones podés usar `db-shadow` con la misma versión. Los destinos disponibles son Android, iOS, JVM y JS. Si usabas la ruta anterior de Maven, reemplazala por la indicada arriba.
 
-[Instalación, autenticación y ejemplos de Kotlin](kmp/README.md) · [SHA-256 de 0.1.1](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.1.sha256) · [SHA-256 de 0.1.0](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.0.sha256)
+[Instalación, autenticación y ejemplos de Kotlin](kmp/README.md) · [SHA-256 de 0.1.2](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.2.sha256) · [SHA-256 de 0.1.1](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.1.sha256) · [SHA-256 de 0.1.0](https://romancanoniero.github.io/db-sdk-packages/maven/releases/0.1.0.sha256)
 
 ## TypeScript y JavaScript
 
